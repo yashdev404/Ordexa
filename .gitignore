@@ -1,12 +1,8 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+.idea/
+*.iws
 .DS_Store
 /build
 backend/build
@@ -17,3 +13,4 @@ app/build
 local.properties
 .env
 *.env
+*.log

@@ -13,6 +13,30 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/db/migration:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ordexa_user} -d ${POSTGRES_DB:-ordexa_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ordexa-backend
+    environment:
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-ordexa_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-ordexa_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-ordexa_password}
+      SPRING_JPA_SHOW_SQL: "false"
+      CORS_ALLOWED_ORIGINS: "*"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   adminer:
