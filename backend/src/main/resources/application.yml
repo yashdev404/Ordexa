@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
   servlet:
     context-path: /api/v1
 
@@ -12,14 +12,20 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:ordexa_user}
     password: ${SPRING_DATASOURCE_PASSWORD:ordexa_password}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      idle-timeout: 30000
+      connection-timeout: 20000
+      max-lifetime: 1200000
 
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
   flyway:
@@ -27,7 +33,18 @@ spring:
     baseline-on-migrate: true
     locations: classpath:db/migration
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
 ordexa:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
   jwt:
     secret: ${ORDEXA_JWT_SECRET:dGhpc2lzYXNlY3JldGtleWZvcm9yZGV4YWJhY2tlbmRqd3RhdXRoZW50aWNhdGlvbnNlY3VyZXN5c3RlbQ==}
     expiration-ms: ${ORDEXA_JWT_EXPIRATION_MS:86400000} # 24 Hours

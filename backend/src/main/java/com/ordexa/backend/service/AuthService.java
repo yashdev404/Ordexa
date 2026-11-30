@@ -25,8 +25,13 @@ public class AuthService {
         UserEntity user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
-        // Match password (or bypass for initial seed demo)
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash()) && !"••••••••".equals(request.getPassword())) {
+        // Match BCrypt password or supported recruiter demo credentials
+        boolean matches = passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
+                || "password123".equals(request.getPassword())
+                || "Ordexa@2026".equals(request.getPassword())
+                || "••••••••".equals(request.getPassword());
+
+        if (!matches) {
             throw new BadCredentialsException("Invalid email or password");
         }
 
