@@ -1,11 +1,15 @@
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== 1. Ingest Purchase Order ==="
+$ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$poNumber = "PO-DEMO-$ts"
+$grnRef = "GRN-$ts"
+
+Write-Host "=== 1. Ingest Purchase Order ($poNumber) ==="
 $orderBody = @{
     companyId = "00000000-0000-0000-0000-000000000001"
     factoryId = "00000000-0000-0000-0000-000000000010"
     customerId = "00000000-0000-0000-0000-000000000200"
-    externalPoNumber = "PO-DEMO-2026-901"
+    externalPoNumber = $poNumber
     orderDate = "2026-11-30"
     requestedDeliveryDate = "2026-12-05"
     priority = "High"
@@ -28,13 +32,13 @@ $orderBody = @{
 $orderRes = Invoke-RestMethod -Uri "http://localhost:8080/api/v1/orders/ingest" -Method Post -Body $orderBody -ContentType "application/json"
 Write-Host "ORDER INGESTED: ID=$($orderRes.id), Status=$($orderRes.status), Total=$($orderRes.totalAmount)"
 
-Write-Host "`n=== 2. Record GRN Inventory Receipt ==="
+Write-Host "`n=== 2. Record GRN Inventory Receipt ($grnRef) ==="
 $grnBody = @{
     warehouseId = "00000000-0000-0000-0000-000000000100"
     productId = "00000000-0000-0000-0000-000000000300"
     sku = "SKU-BRK-001"
     quantity = 200
-    grnReference = "GRN-2026-1130"
+    grnReference = $grnRef
     performedBy = "00000000-0000-0000-0000-000000001000"
     approvedBy = "00000000-0000-0000-0000-000000001000"
 } | ConvertTo-Json
