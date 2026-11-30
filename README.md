@@ -225,41 +225,5 @@ curl http://localhost:8080/api/v1/actuator/health
 
 ---
 
-## 6. Recruiter Video Demonstration Script & Storyboard
-
-A concise 2-to-3 minute presentation script for product demos and recruiter interviews:
-
-```
-[0:00 - 0:30] Introduction & Value Proposition
-"Hello! This is Ordexa, an enterprise operations platform built to solve the most critical
-pain point in factory supply chains: discrepancy between physical stock and digital records.
-The platform operates on three non-negotiable rules: Every order is traceable, every stock
-movement is accountable, and every shipment is verifiable."
-
-[0:30 - 1:00] Architecture & Tech Stack Highlights
-"On the backend, I built a high-throughput Spring Boot 3.4 modular monolith running on Java 21 LTS
-with PostgreSQL 16. We use Flyway for version-controlled migrations, pessimistic locking on
-inventory stock to eliminate race conditions under concurrent workloads, and an immutable
-double-entry ledger. On Android, I engineered a native client using Jetpack Compose, Material 3,
-Retrofit, and Coroutine StateFlow with seamless offline-first capability."
-
-[1:00 - 2:00] Live End-to-End Workflow Demonstration
-"Let me demonstrate the complete factory lifecycle:
-1. First, Neha Sharma, our Factory Manager, logs in and ingests a high-priority purchase order from
-   Apex Automotive for 50 brake rotors. The system validates uniqueness and auto-calculates GST.
-2. Next, our warehouse receives an inbound GRN shipment of 200 units. Watch how the physical stock
-   instantly updates to 1,700 and generates an immutable ledger audit trail.
-3. Third, in logistics, we assign vehicle HR-55-AN-4821. Notice that if an operator attempts to assign
-   a truck from the wrong route, Ordexa's route-validation rule engine halts the process and routes
-   it to the Exception Review Hub.
-4. Finally, the manager digitally signs off on the shipment, producing the verified dispatch pass."
-
-[2:00 - 2:30] Production Readiness & Wrap-Up
-"All services run in containerized Docker environments with container healthchecks, configurable
-CORS, and global exception handling. Thank you for watching!"
-```
-
----
-
-## 7. License
+## 6. License
 Proprietary & Confidential — Developed for the Ordexa Supply Chain Operations Platform.
