@@ -84,15 +84,15 @@ flowchart TD
 
 ---
 
-## 3. Recruiter Demonstration Credentials
+## 3. Pre-Configured Test & Staging Accounts
 
-The platform is pre-seeded with ground-truth production data for live demonstration:
+The platform is pre-seeded with baseline operational master data for testing and evaluation:
 
 | Role | Name | Email | Password | Assigned Factory |
 | :--- | :--- | :--- | :--- | :--- |
 | **Factory Manager** | Neha Sharma | `neha.sharma@ordexa.com` | `password123` | Factory A — Baddi Plant (`FACT-A`) |
 
-### Key Pre-Configured Entities for Demo
+### Reference Operational Entities
 
 - **Company ID:** `00000000-0000-0000-0000-000000000001` (Northstar Components Pvt Ltd)
 - **Factory ID:** `00000000-0000-0000-0000-000000000010` (Factory A — Baddi Plant)
@@ -100,11 +100,11 @@ The platform is pre-seeded with ground-truth production data for live demonstrat
 - **Customer ID:** `00000000-0000-0000-0000-000000000200` (Apex Automotive Ltd)
 - **Product SKU:** `SKU-BRK-001` (Brembo Brake Rotor Disc 320mm, Unit Price: ₹4,200)
 - **Logistics Truck:** `00000000-0000-0000-0000-000000000400` (`HR-55-AN-4821`, Route: Delhi NCR)
-- **Demo Shipment:** `00000000-0000-0000-0000-000000000500` (`SHP-2026-001`, Dest: Delhi NCR)
+- **Reference Shipment:** `00000000-0000-0000-0000-000000000500` (`SHP-2026-001`, Dest: Delhi NCR)
 
 ---
 
-## 4. Complete End-to-End Workflow Demonstration
+## 4. Operational Workflow & API Walkthrough
 
 The system enforces a complete, auditable operational pipeline:
 
