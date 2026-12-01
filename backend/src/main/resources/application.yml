@@ -48,3 +48,6 @@ ordexa:
   jwt:
     secret: ${ORDEXA_JWT_SECRET:dGhpc2lzYXNlY3JldGtleWZvcm9yZGV4YWJhY2tlbmRqd3RhdXRoZW50aWNhdGlvbnNlY3VyZXN5c3RlbQ==}
     expiration-ms: ${ORDEXA_JWT_EXPIRATION_MS:86400000} # 24 Hours
+  ai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}

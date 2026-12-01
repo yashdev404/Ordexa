@@ -55,4 +55,8 @@ interface OrdexaApiService {
         @Query("factoryId") factoryId: String,
         @Query("date") date: String?
     ): Response<Map<String, Any>>
+
+    // --- AI Assistant (Gemini) ---
+    @POST("ai/query")
+    suspend fun queryAi(@Body request: AiQueryRequestDto): Response<AiQueryResponseDto>
 }

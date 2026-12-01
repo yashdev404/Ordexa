@@ -136,3 +136,16 @@ data class TruckAssignRequestDto(
     @SerializedName("shipmentId") val shipmentId: String,
     @SerializedName("truckId") val truckId: String
 )
+
+// --- AI Assistant DTOs ---
+data class AiQueryRequestDto(
+    @SerializedName("query") val query: String,
+    @SerializedName("factoryId") val factoryId: String? = "00000000-0000-0000-0000-000000000010",
+    @SerializedName("warehouseId") val warehouseId: String? = "00000000-0000-0000-0000-000000000100"
+)
+
+data class AiQueryResponseDto(
+    @SerializedName("answer") val answer: String,
+    @SerializedName("modelUsed") val modelUsed: String,
+    @SerializedName("geminiPowered") val geminiPowered: Boolean
+)
