@@ -7,42 +7,37 @@
 [![PostgreSQL 16](https://img.shields.io/badge/Database-PostgreSQL%2016-blue.svg)](https://www.postgresql.org/)
 [![Docker Compose](https://img.shields.io/badge/Deployment-Docker%20Compose-2496ED.svg)](https://www.docker.com/)
 
-Ordexa is a multi-warehouse factory operations platform built with a native **Android app (Jetpack Compose)** and a **Spring Boot backend** backed by **PostgreSQL**. It brings order tracking, warehouse stock control, shipment verification, and operations reporting together in one place.
-
-### Key Problems Solved
-
-1. **Order Tracking:** Imports purchase orders (including text/PDF upload on Android), prevents duplicate PO numbers, and calculates line-item totals with 18% GST.
-2. **Inventory Accuracy:** Records Goods Receipt Notes (GRN), damaged-stock write-offs, and SKU catalog updates while keeping an append-only audit ledger (`inventory_ledger`) for every stock movement.
-3. **Dispatch Verification:** Assigns trucks and drivers to shipments, verifies loaded SKUs using live camera barcode scanning (CameraX + ML Kit), flags mismatches for manager review, and records digital sign-offs.
-4. **Operations Assistant:** Answers plain-English questions about orders, low stock, and shipments through a Gemini-powered backend endpoint grounded on live database records.
+Ordexa is a multi-warehouse factory operations platform made up of two parts:
+- **Frontend (`:app`)** — A native Android app built with Kotlin and Jetpack Compose for factory managers, warehouse staff, and dispatch teams.
+- **Backend (`:backend`)** — A Spring Boot REST API and PostgreSQL database that handles business rules, stock locking, audit logs, and Gemini AI queries.
 
 ---
 
 ## 1. System Architecture
 
-Ordexa uses a clean repository pattern on Android and a **modular monolith** on the Spring Boot backend, communicating over JSON REST APIs.
+The Android frontend communicates with the Spring Boot backend over JSON REST APIs (`/api/v1`).
 
 ```mermaid
 flowchart TD
-    subgraph Client["Android App (Kotlin + Jetpack Compose)"]
+    subgraph Frontend["Frontend: Android App (Kotlin + Jetpack Compose)"]
         UI["Material 3 Screens\n(Dashboard, Orders, Inventory, Dispatch, Approvals, AI, EOD)"]
         Scan["CameraX + ML Kit\nBarcode Scanner"]
-        Repo["Repositories & Local Cache"]
-        Net["Retrofit 2 + OkHttp 4\n(JWT Header & Dynamic Base URL)"]
+        Repo["Repositories & Local Cache\n(StateFlow + Room Entities)"]
+        Net["Retrofit 2 + OkHttp 4\n(Auth Header & Dynamic Base URL)"]
 
         UI --> Scan
         UI --> Repo
         Repo --> Net
     end
 
-    subgraph Backend["Ordexa Backend (Spring Boot 3.4 / Java 21)"]
+    subgraph Backend["Backend: Spring Boot 3.4 Modular Monolith (Java 21)"]
         GW["REST API (/api/v1)\nCORS, Validation & Actuator Health"]
         Sec["Spring Security & Auth"]
 
-        subgraph Modules["Backend Modules"]
+        subgraph Modules["Domain Modules"]
             AuthMod["Auth & Roles"]
             ProdMod["Product / SKU Catalog"]
-            OrderMod["Order Management\n(PO Ingest & GST)"]
+            OrderMod["Order Management\n(PO Ingest & 18% GST)"]
             InvMod["Inventory & Ledger\n(GRN, Damage & Row Locks)"]
             DispMod["Dispatch & Exceptions\n(Trucks, Barcode Check & Sign-off)"]
             AiMod["AI Assistant\n(Gemini API + DB Grounding)"]
@@ -75,27 +70,76 @@ flowchart TD
 
 ---
 
-## 2. Tech Stack & Why Each Tool Was Chosen
+## 2. Frontend (Android Application — `:app`)
 
-| Area | Chosen Tool | Other Option Considered | Why We Chose It |
-| :--- | :--- | :--- | :--- |
-| **Backend Language** | **Java 21 LTS** | Node.js / Python | Strong typing catches business-logic bugs at compile time, and Java 21 virtual threads handle high concurrent I/O cleanly without complex async callbacks. |
-| **Backend Framework** | **Spring Boot 3.4** | FastAPI / Express | Provides reliable `@Transactional` database boundaries, Spring Data JPA, request validation, and health monitoring out of the box. |
-| **Database** | **PostgreSQL 16** | MongoDB / MySQL | Factory stock requires strict ACID transactions and row-level locking (`SELECT FOR UPDATE`) so two workers updating the same SKU at once never overwrite each other's counts. |
-| **DB Migrations** | **Flyway** | Hibernate `auto-ddl` | Stores schema changes in plain, versioned SQL files (`V1__...`, `V2__...`) so every environment gets the exact same tables and seed data. |
-| **Backend Design** | **Modular Monolith** | Microservices | Separates Auth, Orders, Inventory, Dispatch, Products, and AI into clear packages inside one deployable service—avoiding network overhead and distributed transaction complexity while staying easy to split later. |
-| **Android UI** | **Jetpack Compose + Material 3** | XML Views / Flutter | Declarative Kotlin UI reduces boilerplate and keeps screen state updates fast and predictable. |
-| **Networking** | **Retrofit 2 + OkHttp 4** | Volley / Ktor | Type-safe REST interfaces with OkHttp interceptors for adding auth headers, logging requests, and switching between local and cloud server URLs. |
-| **Barcode Scanning** | **CameraX + ML Kit** | ZXing | Official Android Jetpack camera lifecycle support paired with fast on-device barcode detection, requiring no external scanner hardware. |
-| **AI Assistant** | **Gemini API (via Backend)** | Client-side API calls | Calling Gemini from Spring Boot keeps the API key off the mobile app and lets the server attach real-time database context to every prompt (with a built-in DB summary fallback if no key is set). |
+The frontend is a native Android app written in **Kotlin** using **Jetpack Compose** and **Material 3**. It connects to the backend via **Retrofit 2 + OkHttp 4** and keeps an in-memory `StateFlow` / local cache so screens stay responsive even if the server is temporarily unreachable.
+
+### What the Frontend Handles
+
+- **Authentication (`AuthScreen.kt`):** Sign-in flow with factory role context (`Factory Manager`, `Warehouse Staff`).
+- **Operations Dashboard (`DashboardScreen.kt`):** Live overview of orders, stock health, pending approvals, and quick navigation.
+- **Purchase Order Management (`OrderListScreen.kt`, `OrderDetailScreen.kt`):**
+  - Browse orders, filter by status, and view line-item breakdowns with automatic 18% GST totals.
+  - Create orders manually or pick a PO text/PDF file (`OpenDocument` + `PdfParserUseCase.kt`) to auto-fill and ingest orders.
+- **Inventory & SKU Catalog (`InventoryScreen.kt`):**
+  - Check warehouse stock levels, record inbound Goods Receipt Notes (GRN), and log damaged stock.
+  - Browse and create SKUs in the Product Catalog tab.
+- **Dispatch & Barcode Verification (`DispatchScreen.kt`, `BarcodeScannerDialog.kt`):**
+  - Assign trucks/drivers to shipments and view gate-pass approvals.
+  - Open the device camera (`CameraX` + `ML Kit Barcode Scanning`) to scan product barcodes and verify them against the backend.
+- **Discrepancy Approvals (`ApprovalHubScreen.kt`):** Review flagged route or SKU-mismatch exceptions and record manager sign-off.
+- **AI Operations Chat (`AiAssistantScreen.kt`):** Ask plain-English questions about orders, stock levels, and shipments. Falls back to the offline local cache when disconnected from the backend.
+- **End-of-Day Summary (`EodSummaryScreen.kt`):** Daily operational wrap-up for factory managers.
+
+### Frontend Tech Stack
+
+| Component | Tool Used | Why We Chose It |
+| :--- | :--- | :--- |
+| **UI Toolkit** | **Jetpack Compose + Material 3** | Declarative Kotlin UI with less boilerplate and predictable state updates compared to XML Views. |
+| **State & Async** | **Kotlin Coroutines + StateFlow** | Clean background networking without blocking the UI thread. |
+| **Networking** | **Retrofit 2 + OkHttp 4** | Type-safe REST endpoints with interceptors for auth headers, logging, and runtime URL switching (`NetworkConfig.kt`). |
+| **Barcode Scanning** | **CameraX + ML Kit** | Official Jetpack camera lifecycle handling with fast on-device barcode recognition—no external scanner needed. |
+| **Local Storage** | **Room + In-Memory StateFlow** | Keeps offline fallback data available when connectivity drops. |
 
 ---
 
-## 3. Project Structure
+## 3. Backend (Spring Boot API — `:backend`)
+
+The backend is a **Java 21 + Spring Boot 3.4** application structured as a **modular monolith** backed by **PostgreSQL 16** and **Flyway**. All business modules live in one deployable service with clear package boundaries (`controller`, `service`, `repository`, `entity`, `dto`).
+
+### Backend Modules & Responsibilities
+
+- **Auth Module (`AuthController`, `AuthService`):** Validates credentials and issues user session details (`POST /api/v1/auth/login`).
+- **Product / SKU Module (`ProductController`, `ProductService`):** Manages the master SKU catalog (`GET/POST /api/v1/products`).
+- **Order Module (`OrderController`, `OrderService`):** Ingests purchase orders, blocks duplicate PO numbers, computes 18% GST and totals, and manages order statuses (`GET /api/v1/orders`, `POST /api/v1/orders/ingest`, `PUT /api/v1/orders/{id}/status`).
+- **Inventory & Audit Ledger Module (`InventoryController`, `InventoryService`):**
+  - Processes GRN receipts (`POST /api/v1/inventory/grn`) and damaged-stock write-offs (`POST /api/v1/inventory/damage`).
+  - Uses PostgreSQL row-level locking (`SELECT FOR UPDATE`) inside `@Transactional` methods so concurrent updates never cause stock drift.
+  - Writes an append-only audit entry to `inventory_ledger` for every stock change.
+- **Dispatch & Exception Module (`DispatchController`, `DispatchService`):**
+  - Lists shipments and fleet trucks, assigns trucks to shipments (`POST /api/v1/dispatch/assign-truck`), and records manager gate-pass approval (`POST /api/v1/dispatch/shipments/{id}/approve`).
+  - Verifies scanned barcodes (`POST /api/v1/dispatch/verify-barcode`); if a SKU mismatches or is unknown, it logs a `WRONG_SKU` discrepancy and moves the shipment to `EXCEPTION_REVIEW` until resolved (`GET /api/v1/dispatch/discrepancies`, `POST /api/v1/dispatch/resolve-discrepancy/{id}`).
+- **AI Assistant Module (`AiController`, `AiAssistantService`):** Builds a live snapshot from PostgreSQL (orders, low stock, shipments, open discrepancies) and calls the **Google Gemini API** (`POST /api/v1/ai/query`), with an automatic DB summary fallback if `GEMINI_API_KEY` is not set.
+- **End-of-Day Module (`EodController`, `EodService`):** Aggregates daily operational metrics (`GET /api/v1/eod/summary`).
+
+### Backend Tech Stack
+
+| Component | Tool Used | Why We Chose It |
+| :--- | :--- | :--- |
+| **Language** | **Java 21 LTS** | Strong compile-time typing and virtual threads for clean concurrent I/O handling. |
+| **Framework** | **Spring Boot 3.4** | Reliable `@Transactional` boundaries, Spring Data JPA, `@Valid` request validation, and Actuator health checks. |
+| **Database** | **PostgreSQL 16** | Strict ACID transactions and pessimistic row locking (`SELECT FOR UPDATE`) to keep inventory counts accurate under concurrent requests. |
+| **DB Migrations** | **Flyway** | Version-controlled SQL migrations (`V1__...`, `V2__...`, `V3__...`) ensure consistent schema and seed data across environments. |
+| **Architecture** | **Modular Monolith** | Keeps Auth, Products, Orders, Inventory, Dispatch, and AI cleanly separated in code without microservice network or distributed-transaction overhead. |
+| **AI Integration** | **Google Gemini API (Server Proxy)** | Keeping Gemini calls on the backend protects the API key and lets the server ground every answer in live PostgreSQL data. |
+
+---
+
+## 4. Project Structure
 
 ```text
 Ordexa/
-├── app/                                            # Android Application (Kotlin + Compose)
+├── app/                                            # FRONTEND: Android Application (Kotlin + Compose)
 │   ├── src/main/
 │   │   ├── AndroidManifest.xml                     # INTERNET, ACCESS_NETWORK_STATE, CAMERA permissions
 │   │   └── java/com/example/ordexa/
@@ -132,10 +176,10 @@ Ordexa/
 │   │       │   │   └── EodSummaryScreen.kt         # End-of-Day operations summary
 │   │       │   └── theme/                          # Material 3 colors, typography & shapes
 │   │       └── MainActivity.kt
-│   ├── src/test/java/com/example/ordexa/           # Unit tests (Order, Inventory, Dispatch repositories)
+│   ├── src/test/java/com/example/ordexa/           # Android unit tests (Order, Inventory, Dispatch)
 │   └── build.gradle.kts
 │
-├── backend/                                        # Spring Boot 3.4 Backend (Java 21)
+├── backend/                                        # BACKEND: Spring Boot 3.4 API (Java 21)
 │   ├── src/main/
 │   │   ├── java/com/ordexa/backend/
 │   │   │   ├── config/SecurityConfig.java          # Security rules, CORS & Actuator access
@@ -159,7 +203,7 @@ Ordexa/
 │   │           ├── V1__init_ordexa_schema.sql      # Core schema (11 tables)
 │   │           ├── V2__seed_ordexa_data.sql        # Default manager account
 │   │           └── V3__seed_operational_entities.sql # Sample factory, warehouse, SKUs & trucks
-│   ├── src/test/java/com/ordexa/backend/service/   # Service unit tests (AiAssistant, Dispatch)
+│   ├── src/test/java/com/ordexa/backend/service/   # Backend unit tests (AiAssistant, Dispatch)
 │   ├── Dockerfile                                  # Multi-stage Java 21 Alpine image
 │   ├── test_workflow.ps1                           # End-to-end API workflow test script
 │   └── build.gradle.kts
@@ -170,20 +214,20 @@ Ordexa/
 
 ---
 
-## 4. How a Request Flows End-to-End
+## 5. How Frontend & Backend Work Together (Example Flow)
 
-Here is what happens behind the scenes when a warehouse operator records an inbound stock receipt (GRN):
+Here is what happens end-to-end when a warehouse operator records an inbound stock receipt (GRN):
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Warehouse Operator
-    participant UI as InventoryScreen (Compose)
-    participant Repo as InventoryRepository
-    participant API as Retrofit / OkHttp
-    participant Ctrl as InventoryController
-    participant Svc as InventoryService
-    participant DB as PostgreSQL 16
+    participant UI as Frontend: InventoryScreen
+    participant Repo as Frontend: InventoryRepository
+    participant API as HTTP: Retrofit / OkHttp
+    participant Ctrl as Backend: InventoryController
+    participant Svc as Backend: InventoryService
+    participant DB as Database: PostgreSQL 16
 
     User->>UI: Tap "Record GRN" (SKU-BRK-001, +200)
     UI->>Repo: recordGrn(...)
@@ -202,15 +246,9 @@ sequenceDiagram
     Repo-->>UI: Update StateFlow -> screen refreshes to 1,700 PCS
 ```
 
-1. **Android UI & Repository:** `InventoryScreen.kt` triggers `InventoryRepository.kt`, which sends the request asynchronously using Kotlin Coroutines while keeping `StateFlow` caches up to date.
-2. **HTTP Layer:** `OrdexaApiService.kt` and `ApiClient.kt` serialize the JSON request and attach headers via OkHttp.
-3. **Spring Controller & Service:** `InventoryController.java` validates input with `@Valid` and forwards it to `InventoryService.java`.
-4. **Safe Concurrent Update:** Inside a `@Transactional` block, the database row is locked using `SELECT FOR UPDATE` so concurrent updates cannot cause stock drift.
-5. **Audit Trail:** Both the updated stock balance and a permanent entry in `inventory_ledger` are saved together before returning `200 OK` to the app.
-
 ---
 
-## 5. Pre-Configured Demo Account & Sample Data
+## 6. Pre-Configured Demo Account & Sample Data
 
 Flyway automatically seeds a ready-to-use environment on first startup:
 
@@ -230,7 +268,7 @@ Flyway automatically seeds a ready-to-use environment on first startup:
 
 ---
 
-## 6. Core API Walkthrough
+## 7. Core API Walkthrough
 
 ```text
 [1. Ingest PO] ──> [2. Record GRN] ──> [3. Assign Truck & Scan SKU] ──> [4. Approve Dispatch]
@@ -328,9 +366,9 @@ curl -X POST http://localhost:8080/api/v1/ai/query \
 
 ---
 
-## 7. Setup & Running Locally
+## 8. Setup & Running Locally
 
-### Option A: Docker Compose (Recommended)
+### Option A: Start the Backend with Docker Compose (Recommended)
 
 Runs PostgreSQL 16, the Spring Boot API, and Adminer together:
 
@@ -339,7 +377,7 @@ Runs PostgreSQL 16, the Spring Boot API, and Adminer together:
    GEMINI_API_KEY=your_gemini_api_key_here
    GEMINI_MODEL=gemini-2.5-flash
    ```
-2. Start the services:
+2. Start the backend services:
    ```powershell
    docker compose up -d --build
    ```
@@ -352,7 +390,17 @@ Runs PostgreSQL 16, the Spring Boot API, and Adminer together:
    - **Health Check:** `http://localhost:8080/api/v1/actuator/health`
    - **Adminer DB UI:** `http://localhost:8081` (System: `PostgreSQL`, Server: `postgres`, User: `ordexa_user`, Password: `ordexa_password`, Database: `ordexa_db`)
 
-### Option B: Running Tests
+### Option B: Run the Android Frontend
+
+1. Open the project in **Android Studio** and run the `:app` configuration on an emulator or physical device.
+   - By default, `NetworkConfig.kt` points the Android emulator to `http://10.0.2.2:8080/api/v1/`.
+   - If testing on a physical device over USB, forward the local backend port using:
+     ```powershell
+     adb reverse tcp:8080 tcp:8080
+     ```
+     and set the URL in `NetworkConfig.kt` to `http://localhost:8080/api/v1/` (or your hosted backend URL).
+
+### Option C: Running Tests
 
 ```powershell
 # Backend unit tests
@@ -362,24 +410,23 @@ Runs PostgreSQL 16, the Spring Boot API, and Adminer together:
 ./gradlew :app:testDebugUnitTest
 ```
 
-### Option C: Android App & Cloud Deployment
+### Option D: Cloud Hosting
 
-1. Open the project in **Android Studio** and run the `:app` configuration on an emulator or physical device.
-   - By default, `NetworkConfig.kt` points the Android emulator to `http://10.0.2.2:8080/api/v1/`.
-2. For cloud hosting (Render / Railway / Neon), configure these environment variables on your backend host:
-   - `PORT=8080`
-   - `SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<database>?sslmode=require`
-   - `SPRING_DATASOURCE_USERNAME=<username>`
-   - `SPRING_DATASOURCE_PASSWORD=<password>`
-   - `CORS_ALLOWED_ORIGINS=*`
-   - `GEMINI_API_KEY=<optional_key>`
-3. Point the Android client to your deployed backend in `app/src/main/java/com/example/ordexa/data/remote/NetworkConfig.kt`:
-   ```kotlin
-   NetworkConfig.updateBaseUrl("https://<your-service>.onrender.com/api/v1/")
-   ```
+For cloud hosting (Render / Railway / Neon), configure these environment variables on your backend host:
+- `PORT=8080`
+- `SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<database>?sslmode=require`
+- `SPRING_DATASOURCE_USERNAME=<username>`
+- `SPRING_DATASOURCE_PASSWORD=<password>`
+- `CORS_ALLOWED_ORIGINS=*`
+- `GEMINI_API_KEY=<optional_key>`
+
+Then update `app/src/main/java/com/example/ordexa/data/remote/NetworkConfig.kt` to point the Android frontend to your deployed backend:
+```kotlin
+NetworkConfig.updateBaseUrl("https://<your-service>.onrender.com/api/v1/")
+```
 
 ---
 
-## 8. License
+## 9. License
 
 Proprietary & Confidential — Ordexa Factory Operations Platform.
