@@ -52,6 +52,23 @@ interface OrdexaApiService {
     @POST("dispatch/verify-barcode")
     suspend fun verifyBarcode(@Body request: BarcodeVerifyRequestDto): Response<BarcodeVerifyResponseDto>
 
+    @GET("dispatch/discrepancies")
+    suspend fun getDiscrepancies(@Query("status") status: String? = null): Response<List<RemoteDiscrepancyDto>>
+
+    @POST("dispatch/resolve-discrepancy/{id}")
+    suspend fun resolveDiscrepancy(
+        @Path("id") discrepancyId: String,
+        @Query("approvedBy") approvedBy: String? = "00000000-0000-0000-0000-000000001000",
+        @Query("reason") reason: String
+    ): Response<RemoteDiscrepancyDto>
+
+    // --- Products / SKU Catalog ---
+    @GET("products")
+    suspend fun getProducts(@Query("companyId") companyId: String): Response<List<RemoteProductDto>>
+
+    @POST("products")
+    suspend fun createProduct(@Body request: CreateProductRequestDto): Response<RemoteProductDto>
+
     // --- EOD Summary ---
     @GET("eod/summary")
     suspend fun getEodSummary(

@@ -141,6 +141,13 @@ public class DispatchService {
         return shipmentRepository.save(shipment);
     }
 
+    public List<DiscrepancyEntity> getDiscrepancies(String status) {
+        if (status != null && !status.isBlank()) {
+            return discrepancyRepository.findByResolutionStatus(status.trim().toUpperCase());
+        }
+        return discrepancyRepository.findAll();
+    }
+
     @Transactional
     public DiscrepancyEntity resolveDiscrepancy(UUID discrepancyId, UUID approvedBy, String reason) {
         DiscrepancyEntity discrepancy = discrepancyRepository.findById(discrepancyId)
@@ -149,6 +156,16 @@ public class DispatchService {
         discrepancy.setResolutionStatus("RESOLVED");
         discrepancy.setApprovedBy(approvedBy);
         discrepancy.setExceptionReason(reason);
-        return discrepancyRepository.save(discrepancy);
+        DiscrepancyEntity saved = discrepancyRepository.save(discrepancy);
+
+        if (discrepancy.getShipmentId() != null) {
+            shipmentRepository.findById(discrepancy.getShipmentId()).ifPresent(shipment -> {
+                if ("EXCEPTION_REVIEW".equalsIgnoreCase(shipment.getStatus())) {
+                    shipment.setStatus(shipment.getTruckId() != null ? "ASSIGNED" : "READY_FOR_ASSIGNMENT");
+                    shipmentRepository.save(shipment);
+                }
+            });
+        }
+        return saved;
     }
 }

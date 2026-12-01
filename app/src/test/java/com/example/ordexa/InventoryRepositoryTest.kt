@@ -53,4 +53,16 @@ class InventoryRepositoryTest {
         val updatedStock = inventoryRepository.stockList.first().find { it.sku == sku }
         assertEquals(initialPhysical - damageQty, updatedStock?.physicalQty)
     }
+
+    @Test
+    fun `test createProduct adds new SKU and rejects duplicates`() = runBlocking {
+        val created = inventoryRepository.createProduct("SKU-NEW-777", "Hydraulic Caliper", "PCS", 3500.0)
+        assertTrue("New SKU should be added", created)
+
+        val catalog = inventoryRepository.products.first()
+        assertTrue(catalog.any { it.sku == "SKU-NEW-777" })
+
+        val duplicate = inventoryRepository.createProduct("SKU-NEW-777", "Duplicate", "PCS", 100.0)
+        assertFalse("Duplicate SKU should be rejected", duplicate)
+    }
 }

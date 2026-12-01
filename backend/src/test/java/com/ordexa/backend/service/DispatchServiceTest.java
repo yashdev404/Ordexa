@@ -111,4 +111,32 @@ class DispatchServiceTest {
         assertEquals("EXCEPTION_REVIEW", response.getShipmentStatus());
         assertEquals(discrepancyId, response.getDiscrepancyId());
     }
+
+    @Test
+    void resolveDiscrepancy_restoresShipmentOutOfExceptionReview() {
+        UUID discrepancyId = UUID.randomUUID();
+        UUID shipmentId = UUID.randomUUID();
+        UUID approverId = UUID.randomUUID();
+
+        DiscrepancyEntity discrepancy = new DiscrepancyEntity();
+        discrepancy.setId(discrepancyId);
+        discrepancy.setShipmentId(shipmentId);
+        discrepancy.setResolutionStatus("OPEN");
+
+        ShipmentEntity shipment = new ShipmentEntity();
+        shipment.setId(shipmentId);
+        shipment.setTruckId(UUID.randomUUID());
+        shipment.setStatus("EXCEPTION_REVIEW");
+
+        when(discrepancyRepository.findById(discrepancyId)).thenReturn(Optional.of(discrepancy));
+        when(discrepancyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(shipment));
+        when(shipmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        DiscrepancyEntity resolved = dispatchService.resolveDiscrepancy(discrepancyId, approverId, "Verified by manager");
+
+        assertEquals("RESOLVED", resolved.getResolutionStatus());
+        assertEquals(approverId, resolved.getApprovedBy());
+        assertEquals("ASSIGNED", shipment.getStatus());
+    }
 }

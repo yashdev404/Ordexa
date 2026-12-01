@@ -51,11 +51,18 @@ public class DispatchController {
         return ResponseEntity.ok(dispatchService.approveDispatch(id, approver));
     }
 
+    @GetMapping("/discrepancies")
+    public ResponseEntity<List<DiscrepancyEntity>> getDiscrepancies(
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(dispatchService.getDiscrepancies(status));
+    }
+
     @PostMapping("/resolve-discrepancy/{id}")
     public ResponseEntity<DiscrepancyEntity> resolveDiscrepancy(
             @PathVariable UUID id,
-            @RequestParam UUID approvedBy,
-            @RequestParam String reason) {
-        return ResponseEntity.ok(dispatchService.resolveDiscrepancy(id, approvedBy, reason));
+            @RequestParam(required = false) UUID approvedBy,
+            @RequestParam(defaultValue = "Approved by Factory Manager") String reason) {
+        UUID approver = approvedBy != null ? approvedBy : UUID.fromString("00000000-0000-0000-0000-000000001000");
+        return ResponseEntity.ok(dispatchService.resolveDiscrepancy(id, approver, reason));
     }
 }

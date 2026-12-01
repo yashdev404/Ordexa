@@ -19,12 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ordexa.data.remote.dto.RemoteProductDto
 import com.example.ordexa.data.repository.InventoryRepository
 import com.example.ordexa.domain.model.InventoryLedger
 import com.example.ordexa.domain.model.InventoryStock
 import com.example.ordexa.domain.model.TransactionType
 
 import com.example.ordexa.ui.components.OrdexaTopAppBar
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,11 +38,14 @@ fun InventoryScreen(
 ) {
     val stockList by inventoryRepository.stockList.collectAsState(initial = emptyList())
     val ledgerList by inventoryRepository.ledgerList.collectAsState(initial = emptyList())
+    val products by inventoryRepository.products.collectAsState(initial = emptyList())
     var selectedTab by remember { mutableStateOf(0) }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     var showReceiptDialog by remember { mutableStateOf(false) }
     var showDamageDialog by remember { mutableStateOf(false) }
+    var showAddProductDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -83,7 +88,17 @@ fun InventoryScreen(
                     ) {
                         Icon(Icons.Default.ReportProblem, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text("Report Damage", fontWeight = FontWeight.Bold)
+                        Text("Damage", fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = { showAddProductDialog = true },
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFF0F4C75)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F4C75))
+                    ) {
+                        Text("+ SKU", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -96,7 +111,11 @@ fun InventoryScreen(
                 .padding(padding)
         ) {
             // Single-Line Floating Filter Chips
-            val filterOptions = listOf("Stock Balances", "Ledger History (${ledgerList.size})")
+            val filterOptions = listOf(
+                "Stock (${stockList.size})",
+                "Ledger (${ledgerList.size})",
+                "SKUs (${products.size})"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -166,7 +185,7 @@ fun InventoryScreen(
                         StockItemCard(stock = stock)
                     }
                 }
-            } else {
+            } else if (selectedTab == 1) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -175,6 +194,17 @@ fun InventoryScreen(
                 ) {
                     items(ledgerList) { ledger ->
                         LedgerRowCard(ledger = ledger)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(products) { product ->
+                        ProductCatalogCard(product = product)
                     }
                 }
             }
@@ -208,6 +238,25 @@ fun InventoryScreen(
                         Toast.makeText(context, "Error: Insufficient stock!", Toast.LENGTH_SHORT).show()
                     }
                     showDamageDialog = false
+                }
+            )
+        }
+
+        // Add SKU Product Dialog
+        if (showAddProductDialog) {
+            AddProductDialog(
+                onDismiss = { showAddProductDialog = false },
+                onConfirm = { sku, name, uom, unitPrice ->
+                    showAddProductDialog = false
+                    coroutineScope.launch {
+                        val created = inventoryRepository.createProduct(sku, name, uom, unitPrice)
+                        if (created) {
+                            Toast.makeText(context, "Created SKU $sku in catalog", Toast.LENGTH_SHORT).show()
+                            selectedTab = 2
+                        } else {
+                            Toast.makeText(context, "Failed or duplicate SKU $sku", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             )
         }
@@ -442,5 +491,66 @@ fun ReportDamageDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
+    )
+}
+
+@Composable
+fun ProductCatalogCard(product: RemoteProductDto) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(product.sku, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F4C75))
+                Text(product.name, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF1B262C))
+                Text("Unit: ${product.uom}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+            }
+            Text("₹${product.unitPrice}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF065F46))
+        }
+    }
+}
+
+@Composable
+fun AddProductDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (sku: String, name: String, uom: String, unitPrice: Double) -> Unit
+) {
+    var sku by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var uom by remember { mutableStateOf("PCS") }
+    var priceText by remember { mutableStateOf("1200.00") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add New SKU to Catalog", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text("SKU Code (e.g., SKU-PAD-004)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = uom, onValueChange = { uom = it }, label = { Text("Unit of Measure (PCS / SET / KG)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = priceText, onValueChange = { priceText = it }, label = { Text("Standard Unit Price (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val price = priceText.toDoubleOrNull() ?: 0.0
+                    if (sku.isNotBlank() && name.isNotBlank()) {
+                        onConfirm(sku, name, uom, price)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C75))
+            ) { Text("Create SKU", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

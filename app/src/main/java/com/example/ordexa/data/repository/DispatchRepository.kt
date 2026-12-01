@@ -36,6 +36,34 @@ class DispatchRepository {
 
     init {
         fetchShipmentsFromBackend()
+        fetchDiscrepanciesFromBackend()
+    }
+
+    fun fetchDiscrepanciesFromBackend() {
+        scope.launch {
+            try {
+                val response = ApiClient.getService().getDiscrepancies()
+                if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                    val remoteDiscrepancies = response.body()!!.map { dto ->
+                        DiscrepancyLog(
+                            id = dto.id,
+                            shipmentId = dto.shipmentId ?: "N/A",
+                            orderId = dto.orderId ?: "N/A",
+                            discrepancyType = dto.discrepancyType,
+                            expectedValue = dto.expectedValue,
+                            observedValue = dto.observedValue,
+                            detectedAtStage = dto.detectedAtStage,
+                            resolutionStatus = dto.resolutionStatus,
+                            exceptionReason = dto.exceptionReason,
+                            approvedBy = dto.approvedBy
+                        )
+                    }
+                    _discrepancies.value = remoteDiscrepancies.toMutableList()
+                }
+            } catch (_: Exception) {
+                // Fallback to local state
+            }
+        }
     }
 
     fun fetchShipmentsFromBackend(factoryId: String = "00000000-0000-0000-0000-000000000010") {
@@ -241,5 +269,21 @@ class DispatchRepository {
                 it.copy(resolutionStatus = "RESOLVED", approvedBy = approverName, exceptionReason = reason)
             } else it
         }.toMutableList()
+
+        if (discrepancyId.length == 36) {
+            scope.launch {
+                try {
+                    val response = ApiClient.getService().resolveDiscrepancy(
+                        discrepancyId = discrepancyId,
+                        reason = reason
+                    )
+                    if (response.isSuccessful) {
+                        fetchShipmentsFromBackend()
+                    }
+                } catch (_: Exception) {
+                    // Graceful offline fallback
+                }
+            }
+        }
     }
 }

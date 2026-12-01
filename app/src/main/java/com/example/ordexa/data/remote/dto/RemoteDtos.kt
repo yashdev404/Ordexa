@@ -164,3 +164,35 @@ data class BarcodeVerifyResponseDto(
     @SerializedName("message") val message: String,
     @SerializedName("discrepancyId") val discrepancyId: String?
 )
+
+// --- Product / SKU DTOs ---
+data class RemoteProductDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("companyId") val companyId: String,
+    @SerializedName("sku") val sku: String,
+    @SerializedName("name") val name: String,
+    @SerializedName("uom") val uom: String,
+    @SerializedName("unitPrice") val unitPrice: BigDecimal
+)
+
+data class CreateProductRequestDto(
+    @SerializedName("companyId") val companyId: String = "00000000-0000-0000-0000-000000000001",
+    @SerializedName("sku") val sku: String,
+    @SerializedName("name") val name: String,
+    @SerializedName("uom") val uom: String = "PCS",
+    @SerializedName("unitPrice") val unitPrice: BigDecimal
+)
+
+// --- Discrepancy DTOs ---
+data class RemoteDiscrepancyDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("shipmentId") val shipmentId: String?,
+    @SerializedName("orderId") val orderId: String?,
+    @SerializedName("discrepancyType") val discrepancyType: String,
+    @SerializedName("expectedValue") val expectedValue: String,
+    @SerializedName("observedValue") val observedValue: String,
+    @SerializedName("detectedAtStage") val detectedAtStage: String,
+    @SerializedName("resolutionStatus") val resolutionStatus: String,
+    @SerializedName("exceptionReason") val exceptionReason: String?,
+    @SerializedName("approvedBy") val approvedBy: String?
+)

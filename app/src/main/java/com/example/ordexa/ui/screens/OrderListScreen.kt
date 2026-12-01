@@ -1,6 +1,9 @@
 package com.example.ordexa.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ordexa.data.repository.OrderRepository
 import com.example.ordexa.domain.model.OrderStatus
 import com.example.ordexa.domain.model.PurchaseOrder
+import com.example.ordexa.domain.usecase.PdfParserUseCase
 import com.example.ordexa.ui.components.OrdexaTopAppBar
 import java.util.Locale
 
@@ -38,7 +42,29 @@ fun OrderListScreen(
     val orders by orderRepository.orders.collectAsState(initial = emptyList())
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(0) }
+    var showIngestDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+
+    val documentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val rawText = try {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+            val pdfParser = PdfParserUseCase(orderRepository)
+            val result = pdfParser.parseAndIngestPurchaseOrder(
+                rawText.ifBlank { "No. PO-FILE-${System.currentTimeMillis() % 10000}" }
+            )
+            if (result.isSuccess) {
+                Toast.makeText(context, "PO Ingested: ${result.order?.externalPoNumber}", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "Ingestion Blocked: ${result.errorMessage}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val filteredOrders = orders.filter { order ->
         val matchesQuery = order.externalPoNumber.contains(searchQuery, ignoreCase = true) ||
@@ -63,15 +89,7 @@ fun OrderListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = {
-                    val pdfParser = com.example.ordexa.domain.usecase.PdfParserUseCase(orderRepository)
-                    val result = pdfParser.parseAndIngestPurchaseOrder("SAMPLE PDF STREAM NSC-PO-2026-0418")
-                    if (result.isSuccess) {
-                        Toast.makeText(context, "PO Ingested Successfully: ${result.order?.externalPoNumber}", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, "Ingestion Blocked: ${result.errorMessage}", Toast.LENGTH_LONG).show()
-                    }
-                },
+                onClick = { showIngestDialog = true },
                 icon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
                 text = { Text("Ingest PDF PO", fontWeight = FontWeight.Bold) },
                 containerColor = Color(0xFFF5B027),
@@ -152,6 +170,55 @@ fun OrderListScreen(
                     OrderItemCard(order = order, onClick = { onSelectOrder(order.id) })
                 }
             }
+        }
+
+        if (showIngestDialog) {
+            var poNumberInput by remember { mutableStateOf("NSC-PO-2026-${(1000..9999).random()}") }
+            AlertDialog(
+                onDismissRequest = { showIngestDialog = false },
+                title = { Text("Ingest Purchase Order", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Select a PO document from device storage or ingest with a PO number:", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = {
+                                showIngestDialog = false
+                                documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain"))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Choose PDF / Text File", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedTextField(
+                            value = poNumberInput,
+                            onValueChange = { poNumberInput = it },
+                            label = { Text("Or Quick PO Number") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val pdfParser = PdfParserUseCase(orderRepository)
+                            val result = pdfParser.parseAndIngestPurchaseOrder("No. ${poNumberInput.trim()}")
+                            if (result.isSuccess) {
+                                Toast.makeText(context, "PO Ingested: ${result.order?.externalPoNumber}", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, "Ingestion Blocked: ${result.errorMessage}", Toast.LENGTH_LONG).show()
+                            }
+                            showIngestDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C75))
+                    ) { Text("Ingest PO", fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showIngestDialog = false }) { Text("Cancel") }
+                }
+            )
         }
     }
 }
