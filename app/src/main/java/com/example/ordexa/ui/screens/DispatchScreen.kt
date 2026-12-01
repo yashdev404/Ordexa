@@ -26,8 +26,9 @@ import com.example.ordexa.domain.model.DiscrepancyLog
 import com.example.ordexa.domain.model.Shipment
 import com.example.ordexa.domain.model.ShipmentStatus
 import com.example.ordexa.domain.model.Truck
-
+import com.example.ordexa.ui.components.BarcodeScannerDialog
 import com.example.ordexa.ui.components.OrdexaTopAppBar
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +41,7 @@ fun DispatchScreen(
     val shipments by dispatchRepository.shipments.collectAsState(initial = emptyList())
     val discrepancies by dispatchRepository.discrepancies.collectAsState(initial = emptyList())
     val trucks = dispatchRepository.availableTrucks
+    val coroutineScope = rememberCoroutineScope()
 
     var selectedTab by remember { mutableStateOf(0) }
     var selectedShipmentForAssign by remember { mutableStateOf<Shipment?>(null) }
@@ -167,17 +169,17 @@ fun DispatchScreen(
             )
         }
 
-        // Barcode Scanner Simulator Dialog
+        // CameraX + ML Kit Barcode Scanner Dialog
         if (showScanSimulatorDialog) {
-            BarcodeScanSimulatorDialog(
+            val targetShipmentId = shipments.firstOrNull()?.id ?: "SHP-2001"
+            BarcodeScannerDialog(
                 onDismiss = { showScanSimulatorDialog = false },
                 onScanResult = { sku ->
-                    if (sku == "AX-100" || sku == "AX-220" || sku == "AX-315") {
-                        Toast.makeText(context, "[Verified] Barcode $sku matches Shipment Manifest", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, "[Mismatch Alert] Scanned $sku is NOT in shipment order list", Toast.LENGTH_LONG).show()
-                    }
                     showScanSimulatorDialog = false
+                    coroutineScope.launch {
+                        val result = dispatchRepository.verifyBarcode(targetShipmentId, sku)
+                        Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    }
                 }
             )
         }
@@ -384,49 +386,5 @@ fun AssignTruckDialog(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
-fun BarcodeScanSimulatorDialog(
-    onDismiss: () -> Unit,
-    onScanResult: (String) -> Unit
-) {
-    var scannedBarcode by remember { mutableStateOf("AX-100") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("1D/2D Barcode Scanner", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Simulate camera recognition of SKU Barcode:")
-
-                OutlinedTextField(
-                    value = scannedBarcode,
-                    onValueChange = { scannedBarcode = it },
-                    label = { Text("Scanned Barcode / SKU Code") },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = scannedBarcode == "AX-100", onClick = { scannedBarcode = "AX-100" }, label = { Text("AX-100") })
-                    FilterChip(selected = scannedBarcode == "AX-220", onClick = { scannedBarcode = "AX-220" }, label = { Text("AX-220") })
-                    FilterChip(selected = scannedBarcode == "AX-202", onClick = { scannedBarcode = "AX-202" }, label = { Text("AX-202 (Mismatched)") })
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onScanResult(scannedBarcode) },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C75))
-            ) {
-                Text("Validate Scan", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
     )
 }

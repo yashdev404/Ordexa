@@ -37,6 +37,12 @@ public class DispatchController {
         return ResponseEntity.ok(dispatchService.assignTruck(request));
     }
 
+    @PostMapping("/verify-barcode")
+    public ResponseEntity<DispatchDto.BarcodeVerifyResponse> verifyBarcode(
+            @Valid @RequestBody DispatchDto.BarcodeVerifyRequest request) {
+        return ResponseEntity.ok(dispatchService.verifyBarcode(request));
+    }
+
     @PostMapping("/shipments/{id}/approve")
     public ResponseEntity<ShipmentEntity> approveDispatch(
             @PathVariable UUID id,

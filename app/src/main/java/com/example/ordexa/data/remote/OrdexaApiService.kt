@@ -49,6 +49,9 @@ interface OrdexaApiService {
         @Query("approvedBy") approvedBy: String?
     ): Response<RemoteShipmentDto>
 
+    @POST("dispatch/verify-barcode")
+    suspend fun verifyBarcode(@Body request: BarcodeVerifyRequestDto): Response<BarcodeVerifyResponseDto>
+
     // --- EOD Summary ---
     @GET("eod/summary")
     suspend fun getEodSummary(

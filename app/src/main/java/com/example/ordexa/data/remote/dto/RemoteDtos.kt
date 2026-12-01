@@ -149,3 +149,18 @@ data class AiQueryResponseDto(
     @SerializedName("modelUsed") val modelUsed: String,
     @SerializedName("geminiPowered") val geminiPowered: Boolean
 )
+
+data class BarcodeVerifyRequestDto(
+    @SerializedName("shipmentId") val shipmentId: String,
+    @SerializedName("scannedSku") val scannedSku: String
+)
+
+data class BarcodeVerifyResponseDto(
+    @SerializedName("matched") val matched: Boolean,
+    @SerializedName("scannedSku") val scannedSku: String,
+    @SerializedName("shipmentId") val shipmentId: String,
+    @SerializedName("shipmentNumber") val shipmentNumber: String,
+    @SerializedName("shipmentStatus") val shipmentStatus: String,
+    @SerializedName("message") val message: String,
+    @SerializedName("discrepancyId") val discrepancyId: String?
+)

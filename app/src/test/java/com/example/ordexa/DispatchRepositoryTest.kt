@@ -37,4 +37,22 @@ class DispatchRepositoryTest {
         assertNotNull(latestDiscrepancy)
         assertEquals("DESTINATION_MISMATCH", latestDiscrepancy?.discrepancyType)
     }
+
+    @Test
+    fun `test barcode verification logs WRONG_SKU discrepancy on mismatch`() = runBlocking {
+        val result = dispatchRepository.verifyBarcode("SHP-2001", "BAD-SKU-999")
+        assertFalse("Mismatched SKU should fail verification", result.matched)
+
+        val latestDiscrepancy = dispatchRepository.discrepancies.first().firstOrNull()
+        assertNotNull(latestDiscrepancy)
+        assertEquals("WRONG_SKU", latestDiscrepancy?.discrepancyType)
+        assertEquals("BAD-SKU-999", latestDiscrepancy?.observedValue)
+    }
+
+    @Test
+    fun `test barcode verification succeeds for manifest SKU`() = runBlocking {
+        val result = dispatchRepository.verifyBarcode("SHP-2001", "sku-brk-001")
+        assertTrue("Manifest SKU should verify successfully", result.matched)
+        assertEquals("SKU-BRK-001", result.scannedSku)
+    }
 }
